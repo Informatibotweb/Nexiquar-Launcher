@@ -1,0 +1,38 @@
+Categories:
+  - Games
+License: MIT
+AuthorName: Mattia / Nexiquar
+WebSite: https://bangboo.netlify.app
+SourceCode: https://github.com/Informatibotweb/Nexiquar-Launcher
+IssueTracker: https://github.com/Informatibotweb/Nexiquar-Launcher/issues
+
+AutoName: Nexiquar Launcher
+
+RepoType: git
+Repo: https://github.com/Informatibotweb/Nexiquar-Launcher.git
+
+Builds:
+  - versionName: 1.2.0
+    versionCode: 3
+    commit: v1.2.0
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-17-jdk-headless
+    output: out/Nexiquar-Launcher-Android.apk
+    build:
+      - export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+      - export ANDROID_HOME=$HOME/android-sdk
+      - ./build-launcher-apk.sh out
+
+# The launcher itself is free software (MIT). It downloads the game APK from
+# GitHub releases of Informatibotweb/Bangboo-Denny-Hunt; the game is an
+# original fan-made project whose source is published in the same releases.
+# Possible anti-features to discuss with F-Droid reviewers:
+# - NonFreeNet: relies on GitHub (proprietary service) for game downloads.
+AntiFeatures:
+  - NonFreeNet
+
+AutoUpdateMode: Version v%v
+UpdateCheckMode: Tags
+CurrentVersion: 1.2.0
+CurrentVersionCode: 3
