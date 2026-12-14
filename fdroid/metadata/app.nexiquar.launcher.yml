@@ -1,0 +1,12 @@
+Categories:
+  - Games
+License: MIT
+AuthorName: Mattia / Nexiquar
+WebSite: https://bangboo.netlify.app
+SourceCode: https://github.com/Informatibotweb/Nexiquar-Launcher
+IssueTracker: https://github.com/Informatibotweb/Nexiquar-Launcher/issues
+AutoName: Nexiquar Launcher
+AntiFeatures:
+  - NonFreeNet
+CurrentVersion: 1.2.0
+CurrentVersionCode: 3
