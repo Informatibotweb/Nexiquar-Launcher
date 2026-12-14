@@ -1,0 +1,7 @@
+build/
+out/
+*.keystore
+*.jks
+fdroid/config.yml
+fdroid/keystore*
+.venv-fdroid/
