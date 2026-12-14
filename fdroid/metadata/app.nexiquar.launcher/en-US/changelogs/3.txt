@@ -1,0 +1,1 @@
+Launcher 1.2.0: downloads the game as a single file per system, no split files to reassemble. TOPPISSIMO/Ottimizzata edition choice with a recommendation for your phone, download resume and SHA-256 verification.
