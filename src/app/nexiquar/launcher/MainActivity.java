@@ -9,10 +9,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -27,6 +25,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -43,7 +42,7 @@ import app.nexiquar.launcher.core.Edition;
 import app.nexiquar.launcher.core.Release;
 
 /**
- * Nexiquar Launcher (Android): scarica Bangboo: Caccia ai Denny da GitHub
+ * Nexiquar Launcher (Android): scarica Nexibot: Caccia alle Orbite da GitHub
  * (APK singolo preferito; parti .partNN solo come fallback da ricompattare),
  * lo installa e
  * lo tiene aggiornato, così il gioco può crescere in grafica e peso.
@@ -56,8 +55,12 @@ import app.nexiquar.launcher.core.Release;
  */
 public class MainActivity extends Activity {
     private static final String GAME_PACKAGE = "app.bangboo.dennyhunt";
+    // Repo GitHub del gioco (release v9 Nexibot-Caccia-alle-Orbite*).
     private static final String LATEST_API =
-            "https://api.github.com/repos/Informatibotweb/Bangboo-Denny-Hunt/releases/latest";
+            "https://api.github.com/repos/Informatibotweb/Nexibot-Caccia-alle-Orbite/releases/latest";
+    // Auto-aggiornamento del launcher stesso.
+    private static final String LAUNCHER_API =
+            "https://api.github.com/repos/Informatibotweb/Nexiquar-Launcher/releases/latest";
     private static final int COLOR_BG_TOP = 0xFF0B1424;
     private static final int COLOR_BG_BOTTOM = 0xFF17304A;
     private static final int COLOR_CARD = 0xE61B2B45;
@@ -73,6 +76,8 @@ public class MainActivity extends Activity {
     private volatile boolean checking;
 
     private Release release;
+    private Release launcherRelease;
+    private Button launcherUpdateButton;
     private String installedVersion; // null se gioco non installato
     private long installedLastUpdateMs;
     private long lastCheckMs;
@@ -147,8 +152,11 @@ public class MainActivity extends Activity {
         scroll.addView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        MascotView mascot = new MascotView(this);
-        root.addView(mascot, new LinearLayout.LayoutParams(dp(150), dp(170)));
+        // Nuovo logo originale N Nexiquar (stessa icona dell'app).
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setContentDescription("Logo Nexiquar");
+        root.addView(logo, new LinearLayout.LayoutParams(dp(150), dp(150)));
 
         TextView title = text("NEXIQUAR", 30, COLOR_TEXT, true);
         title.setLetterSpacing(0.18f);
@@ -156,10 +164,10 @@ public class MainActivity extends Activity {
         TextView subtitle = text("L A U N C H E R", 15, COLOR_LIME, true);
         subtitle.setLetterSpacing(0.35f);
         root.addView(subtitle);
-        TextView game = text("Bangboo: Caccia ai Denny", 19, COLOR_TEXT, true);
+        TextView game = text("Nexibot: Caccia alle Orbite", 19, COLOR_TEXT, true);
         game.setPadding(0, dp(14), 0, 0);
         root.addView(game);
-        TextView tagline = text("Installa e aggiorna il gioco con un tocco:\nfile unico quando c'è, parti solo se serve.",
+        TextView tagline = text("Installa, aggiorna e gioca con un tocco.",
                 14, COLOR_MUTED, false);
         tagline.setGravity(Gravity.CENTER);
         tagline.setPadding(0, dp(4), 0, dp(18));
@@ -249,7 +257,16 @@ public class MainActivity extends Activity {
             if (d != null) d.cancel();
         });
 
-        TextView notesTitle = text("Novità dell'ultima versione", 15, COLOR_LIME, true);
+        launcherUpdateButton = bigButton("⬆  Aggiorna Nexiquar Launcher", 0xFF33465F, COLOR_TEXT);
+        launcherUpdateButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        LinearLayout.LayoutParams lup = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        lup.topMargin = dp(20);
+        root.addView(launcherUpdateButton, lup);
+        launcherUpdateButton.setVisibility(View.GONE);
+        launcherUpdateButton.setOnClickListener(v -> onLauncherUpdateClicked());
+
+        TextView notesTitle = text("Novità dell'ultima versione Nexibot", 15, COLOR_LIME, true);
         notesTitle.setPadding(0, dp(24), 0, dp(6));
         notesTitle.setGravity(Gravity.START);
         root.addView(notesTitle, new LinearLayout.LayoutParams(
@@ -391,6 +408,22 @@ public class MainActivity extends Activity {
         reconcileInstalledEdition();
     }
 
+    private String ownVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return "0"; }
+    }
+
+    private void updateLauncherUpdateButton() {
+        if (launcherUpdateButton == null) return;
+        boolean launcherUpdate = launcherRelease != null
+                && Release.compareVersions(launcherRelease.version, ownVersion()) > 0
+                && launcherRelease.apkAsset("Nexiquar-Launcher-Android.apk") != null;
+        launcherUpdateButton.setVisibility(launcherUpdate ? View.VISIBLE : View.GONE);
+        if (launcherUpdate) launcherUpdateButton.setText(
+                "⬆  Aggiorna Nexiquar Launcher alla " + launcherRelease.version);
+        launcherUpdateButton.setEnabled(!busy);
+    }
+
     /**
      * Capisce quale edizione è installata: le due edizioni hanno stesso
      * package e versione, quindi conta solo ciò che il launcher ha installato
@@ -509,6 +542,7 @@ public class MainActivity extends Activity {
         String available = release == null ? "…" : release.version;
         versionText.setText("Installata: " + installed + "\nDisponibile: " + available);
         refreshEditionCards();
+        updateLauncherUpdateButton();
     }
 
     /** Aggiorna badge, dimensioni, selezione e suggerimento delle card edizione. */
@@ -591,7 +625,7 @@ public class MainActivity extends Activity {
                     + "oppure reinstallala subito con il pulsante qui sotto.");
         } else {
             statusText.setText("Hai già l'ultima versione (edizione "
-                    + installedEdition.displayName + "). Buona caccia ai Denny!");
+                    + installedEdition.displayName + "). Buona caccia alle Orbite!");
         }
     }
 
@@ -609,6 +643,8 @@ public class MainActivity extends Activity {
             try {
                 String json = Downloader.httpGetString(LATEST_API);
                 Release r = Release.fromJson(json);
+                try { launcherRelease = Release.fromJson(Downloader.httpGetString(LAUNCHER_API)); }
+                catch (Exception ignored) { }
                 runOnUiThread(() -> {
                     checking = false;
                     checkFailed = false;
@@ -721,7 +757,7 @@ public class MainActivity extends Activity {
         busy = true;
         updateButtons();
         progressView.setProgress(0);
-        setStatus("Scarico Bangboo " + r.version + " (edizione "
+        setStatus("Scarico Nexibot: Caccia alle Orbite " + r.version + " (edizione "
                 + edition.displayName + ")…");
         executor.execute(() -> {
             Downloader downloader = new Downloader();
@@ -790,7 +826,7 @@ public class MainActivity extends Activity {
         PackageInfo info = getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
         if (info == null) return "Il file scaricato non è un APK valido.";
         if (!GAME_PACKAGE.equals(info.packageName)) {
-            return "Il pacchetto scaricato non è Bangboo (" + info.packageName + ").";
+            return "Il pacchetto scaricato non è Nexibot: Caccia alle Orbite (" + info.packageName + ").";
         }
         if (info.versionName != null
                 && Release.compareVersions(info.versionName, expectedVersion) != 0) {
@@ -843,6 +879,87 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             setStatus("Non riesco ad aprire l'installer: " + friendlyError(e));
         }
+    }
+
+    private void onLauncherUpdateClicked() {
+        if (busy || launcherRelease == null) return;
+        Release.Asset a = launcherRelease.apkAsset("Nexiquar-Launcher-Android.apk");
+        if (a == null) return;
+        downloadAndInstallGeneric(launcherRelease, a, "Nexiquar-Launcher-Android.apk",
+                getPackageName(), "Nexiquar Launcher");
+    }
+
+    /** Download+verifica+installazione generica (auto-update launcher). */
+    private void downloadAndInstallGeneric(final Release r, final Release.Asset asset,
+            final String destName, final String expectedPackage, final String label) {
+        busy = true;
+        updateButtons();
+        progressView.setProgress(0);
+        setStatus("Scarico " + label + " " + r.version + "…");
+        executor.execute(() -> {
+            Downloader downloader = new Downloader();
+            activeDownloader = downloader;
+            try {
+                File dest = new File(updatesDir(), destName);
+                File apk = downloader.downloadAndAssemble(
+                        java.util.Collections.singletonList(asset), updatesDir(), dest,
+                        new Downloader.Listener() {
+                            @Override public void onProgress(long done, long tot, double speed, String file) {
+                                runOnUiThread(() -> {
+                                    if (tot > 0) progressView.setProgress((float) done / tot);
+                                    progressLabel.setText(formatBytes(done)
+                                            + (tot > 0 ? " / " + formatBytes(tot) : ""));
+                                });
+                            }
+                            @Override public void onStatus(String m) { setStatus(m); }
+                        });
+                PackageInfo info = getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+                if (info == null || !expectedPackage.equals(info.packageName)) {
+                    throw new java.io.IOException("Pacchetto scaricato non valido per " + label);
+                }
+                if (info.versionName != null
+                        && Release.compareVersions(info.versionName, r.version) != 0) {
+                    throw new java.io.IOException("Versione scaricata " + info.versionName
+                            + " diversa da " + r.version);
+                }
+                runOnUiThread(() -> {
+                    busy = false;
+                    progressView.setProgress(1f);
+                    progressLabel.setText("Download completato e verificato ✓");
+                    updateButtons();
+                    installApkFile(apk, label);
+                });
+            } catch (Downloader.CancelledException e) {
+                runOnUiThread(() -> { busy = false; setStatus("Download annullato."); updateButtons(); });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    busy = false;
+                    setStatus("Qualcosa è andato storto con " + label + ": " + friendlyError(e));
+                    updateButtons();
+                });
+            } finally { activeDownloader = null; }
+        });
+    }
+
+    private void installApkFile(File apk, String label) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Un permesso e via")
+                    .setMessage("Per installare " + label + ", consenti l'installazione da "
+                            + "Nexiquar Launcher nelle impostazioni, poi riprova: il download è già fatto.")
+                    .setPositiveButton("Apri impostazioni", (d, w) -> startActivity(
+                            new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + getPackageName()))))
+                    .setNegativeButton("Annulla", null).show();
+            return;
+        }
+        Uri uri = new Uri.Builder().scheme("content")
+                .authority(getPackageName() + ".files").appendPath(apk.getName()).build();
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(intent); }
+        catch (Exception e) { setStatus("Non riesco ad aprire l'installer: " + friendlyError(e)); }
     }
 
     private void launchGame() {
@@ -898,99 +1015,6 @@ public class MainActivity extends Activity {
                 canvas.drawRoundRect(new RectF(0, 0, w, h), r, r, paint);
                 paint.setShader(null);
             }
-        }
-    }
-
-    /** Bangboo verde disegnato a mano: corpo a uovo, orecchie, faccia schermo, pulsante rosso. */
-    static final class MascotView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        MascotView(android.content.Context ctx) { super(ctx); }
-
-        @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            float w = getWidth(), h = getHeight();
-            float cx = w / 2f;
-            int lime = 0xFFA6E22E, dark = 0xFF23282E, red = 0xFFE23B2E;
-
-            // Orecchie
-            paint.setColor(lime);
-            canvas.drawRoundRect(new RectF(cx - w * 0.30f, h * 0.02f, cx - w * 0.10f, h * 0.42f),
-                    w * 0.10f, w * 0.10f, paint);
-            paint.setColor(dark);
-            canvas.drawRoundRect(new RectF(cx + w * 0.10f, h * 0.02f, cx + w * 0.30f, h * 0.42f),
-                    w * 0.10f, w * 0.10f, paint);
-            paint.setColor(0xFF3A4149);
-            canvas.drawRoundRect(new RectF(cx - w * 0.255f, h * 0.07f, cx - w * 0.145f, h * 0.36f),
-                    w * 0.06f, w * 0.06f, paint);
-            // Anello in cima
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(w * 0.035f);
-            paint.setColor(lime);
-            canvas.drawCircle(cx, h * 0.30f, w * 0.055f, paint);
-            paint.setStyle(Paint.Style.FILL);
-
-            // Corpo a uovo
-            Path body = new Path();
-            body.moveTo(cx, h * 0.30f);
-            body.cubicTo(cx + w * 0.38f, h * 0.30f, cx + w * 0.42f, h * 0.62f, cx + w * 0.34f, h * 0.82f);
-            body.cubicTo(cx + w * 0.26f, h * 0.97f, cx - w * 0.26f, h * 0.97f, cx - w * 0.34f, h * 0.82f);
-            body.cubicTo(cx - w * 0.42f, h * 0.62f, cx - w * 0.38f, h * 0.30f, cx, h * 0.30f);
-            paint.setColor(lime);
-            canvas.drawPath(body, paint);
-
-            // Strisce bianche diagonali
-            canvas.save();
-            canvas.clipPath(body);
-            paint.setColor(Color.WHITE);
-            for (int i = 0; i < 2; i++) {
-                float x = cx + w * (0.13f + i * 0.11f);
-                Path stripe = new Path();
-                stripe.moveTo(x, h * 0.60f);
-                stripe.lineTo(x + w * 0.07f, h * 0.60f);
-                stripe.lineTo(x + w * 0.20f, h * 0.98f);
-                stripe.lineTo(x + w * 0.13f, h * 0.98f);
-                stripe.close();
-                canvas.drawPath(stripe, paint);
-            }
-            canvas.restore();
-
-            // Faccia schermo
-            RectF face = new RectF(cx - w * 0.27f, h * 0.40f, cx + w * 0.27f, h * 0.62f);
-            paint.setColor(dark);
-            Path facePath = new Path();
-            facePath.moveTo(face.left, face.bottom);
-            facePath.lineTo(face.left, face.centerY());
-            facePath.arcTo(new RectF(face.left, face.top, face.right, face.top + face.height() * 1.1f),
-                    180, 180);
-            facePath.lineTo(face.right, face.bottom);
-            facePath.close();
-            canvas.drawPath(facePath, paint);
-
-            // Occhio O, x bocca, occhio rosso con X
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(w * 0.032f);
-            paint.setColor(Color.WHITE);
-            canvas.drawCircle(cx - w * 0.14f, h * 0.525f, w * 0.055f, paint);
-            float mx = cx - w * 0.015f, my = h * 0.575f, ms = w * 0.022f;
-            canvas.drawLine(mx - ms, my - ms, mx + ms, my + ms, paint);
-            canvas.drawLine(mx - ms, my + ms, mx + ms, my - ms, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(red);
-            canvas.drawCircle(cx + w * 0.14f, h * 0.52f, w * 0.085f, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(w * 0.04f);
-            paint.setColor(Color.WHITE);
-            float ex = cx + w * 0.14f, ey = h * 0.52f, es = w * 0.055f;
-            canvas.drawLine(ex - es, ey - es, ex + es, ey + es, paint);
-            canvas.drawLine(ex - es, ey + es, ex + es, ey - es, paint);
-            paint.setStyle(Paint.Style.FILL);
-
-            // Pulsante rosso
-            paint.setColor(red);
-            canvas.drawCircle(cx, h * 0.82f, w * 0.07f, paint);
-            paint.setColor(0xFFB92A20);
-            canvas.drawCircle(cx, h * 0.82f, w * 0.04f, paint);
         }
     }
 }
