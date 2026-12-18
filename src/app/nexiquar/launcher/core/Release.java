@@ -113,6 +113,12 @@ public final class Release {
         return parts;
     }
 
+    /** Asset APK con uno dei nomi esatti dati (auto-update launcher). */
+    public Asset apkAsset(String... names) {
+        for (String n : names) for (Asset a : assets) if (a.name.equals(n)) return a;
+        return null;
+    }
+
     /** Come {@link #gameApkAssets(Edition)} per l'edizione TOPPISSIMO (compatibilità). */
     public List<Asset> gameApkAssets() {
         return gameApkAssets(Edition.TOPPISSIMO);
