@@ -1,84 +1,101 @@
 # Nexiquar Launcher — Android
 
-[Italiano](#italiano) · [English](#english)
+App nativa leggera (~160 KB, niente WebView, niente Gradle) che installa e
+aggiorna **Nexibot: Caccia alle Orbite** (`app.bangboo.dennyhunt`) dalle release
+GitHub `Informatibotweb/Nexibot-Caccia-alle-Orbite`, così il gioco può crescere in
+grafica e peso senza problemi di upload. Versione launcher **1.4.3**
+(versionCode 10): solo Nexibot, con
+auto-aggiornamento del launcher stesso dalle release
+`Informatibotweb/Nexiquar-Launcher`.
 
-## Italiano
+## Due edizioni del gioco
 
-App nativa leggera (~170 KB, niente WebView, niente Gradle, niente pubblicità
-o tracciamenti) che installa e aggiorna il gioco fan-made
-**Bangboo: Caccia ai Denny** (`app.bangboo.dennyhunt`) dalle release GitHub
-`Informatibotweb/Bangboo-Denny-Hunt`. Versione **1.2.0** (versionCode 3),
-package `app.nexiquar.launcher`, minSdk 24, targetSdk 35.
+Stesso package e stessa versione, asset diversi nella stessa release:
 
-Sito del gioco: https://bangboo.netlify.app
+| Edizione | Per chi | Asset nella release |
+|---|---|---|
+| **TOPPISSIMO** | flagship come Samsung S25: grafica massima | `Nexibot-Caccia-alle-Orbite.apk` (file unico, preferito); solo come fallback le parti `Nexibot-Caccia-alle-Orbite.apk.partNN` |
+| **Ottimizzata** | telefoni come Redmi Note 10 Pro: fluida e leggera | `Nexibot-Caccia-alle-Orbite-Ottimizzata.apk` (file unico, preferito); solo come fallback le parti `Nexibot-Caccia-alle-Orbite-Ottimizzata.apk.partNN` |
 
-### Cosa fa
-- Mostra versione installata e ultima disponibile.
-- Due edizioni del gioco, stesso package e salvataggi condivisi:
-  **TOPPISSIMO** (grafica massima, per flagship) e **Ottimizzata**
-  (fluida e leggera, per telefoni come Redmi Note 10 Pro), con card
-  «Consigliata per il tuo telefono» in base a modello/RAM.
-- Scarica l'edizione scelta come **file unico** (fallback in parti solo per
-  vecchie release), con ripresa del download, verifica dimensione e
-  SHA-256 dal digest GitHub, poi apre l'installer di Android.
-- Pulsante **Gioca**, controllo aggiornamenti a ogni apertura, cambio edizione.
+La selezione degli asset è **esatta per edizione** (nome intero ancorato,
+mai per prefisso): le due edizioni, il launcher stesso e i pacchetti
+desktop non vengono mai confusi. Per ogni edizione vince sempre l'APK
+**singolo** (`Nexibot-Caccia-alle-Orbite.apk` / `Nexibot-Caccia-alle-Orbite-Ottimizzata.apk`),
+anche se nella stessa release ci sono anche le parti. Le parti `.partNN`
+sono solo un **fallback** per eventuali release divise:
+devono partire da `part00` ed essere consecutive, altrimenti il launcher
+segnala l'edizione incompleta e suggerisce l'altra.
 
-Permessi: `INTERNET` (controllo/download release GitHub) e
-`REQUEST_INSTALL_PACKAGES` (installare l'APK del gioco scaricato).
+## Come funziona per l'utente
+1. Scarica una volta sola `Nexiquar-Launcher-Android.apk` e installalo
+   (Android chiederà di consentire l'installazione dal browser/file manager).
+2. Apri il launcher: mostra versione installata e ultima disponibile, e le
+   due card edizione con dimensione totale del download. La card adatta al
+   telefono è marcata **«Consigliata per il tuo telefono»** e preselezionata
+   alla prima apertura; la scelta viene ricordata.
+3. Tocca **Installa** / **Aggiorna**: scarica l'edizione scelta come APK
+   singolo e la verifica (dimensione + SHA-256 dal digest GitHub). Solo se
+   il file singolo manca usa il fallback in parti e le ricompatta da solo.
+   Se l'edizione scelta non è nella release, lo dice e suggerisce l'altra.
+4. Si apre l'installer di Android (la prima volta può chiedere di consentire
+   l'installazione da Nexiquar Launcher: il launcher spiega e apre le impostazioni).
+5. Pulsante **Gioca** per avviare il gioco; a ogni apertura ricontrolla gli aggiornamenti.
+6. **Cambia edizione** (dopo l'installazione): scarica e reinstalla l'altra
+   edizione. Salvataggi e progressi restano, perché il pacchetto è lo stesso.
+   Se il gioco era già installato e l'edizione è sconosciuta, il launcher lo
+   segnala senza bloccare **Gioca**: la scelta vale per aggiornamenti e
+   reinstallazioni.
 
-### Build
-Requisiti: JDK 17 e Android SDK con build-tools 35.0.0 e platform android-35.
+Download con barra di avanzamento, velocità, annullamento, ripresa con Range
+dopo interruzioni di rete e tentativi automatici. Prima dell'installazione
+verifica che l'APK scaricato (o ricompattato, nel fallback in parti) sia
+davvero il gioco e della versione attesa.
+
+## Raccomandazione automatica
+
+Funzione pura `Edition.recommend(ramBytes, manufacturer, model, sdkInt)`
+(core testabile su JVM). Legge RAM totale (`ActivityManager.MemoryInfo`),
+`Build.MANUFACTURER`/`Build.MODEL` e SDK:
+
+- modello noto di fascia media (Redmi Note, Galaxy A/M/F e codici `SM-A…`,
+  Pixel serie "a", Moto G/E, Poco M/X, …) → **Ottimizzata**, anche con 8 GB;
+- Android datato (SDK < 29) → **Ottimizzata**;
+- RAM sotto soglia (≈ telefoni da 6 GB o meno; la soglia è 7 GiB perché
+  `totalMem` riporta ~7,3–7,7 GiB su un telefono venduto come 8 GB) →
+  **Ottimizzata**;
+- flagship noto (Galaxy S/Z e codici `SM-S…`, Pixel non-"a", Poco F, …) con
+  RAM adeguata o ignota → **TOPPISSIMO**;
+- in dubbio decide la RAM: ≥ soglia (≈ 8 GB commerciali) → **TOPPISSIMO**,
+  sotto → **Ottimizzata**.
+
+L'utente può sempre scegliere l'altra edizione toccando la card.
+
+## Build
 ```bash
-export JAVA_HOME=/path/to/jdk17
-export ANDROID_HOME=/path/to/android-sdk
-./build-launcher-apk.sh          # output in ./out/
-./test/run-tests.sh              # test JVM del core
+./build-launcher-apk.sh            # output in ~/workspace/your_files/
+./build-launcher-apk.sh /tmp/out   # output personalizzato
 ```
-Toolchain manuale: aapt2 + javac + d8 + zipalign + apksigner, nessuna
-dipendenza esterna. La firma usa `KEYSTORE` se impostata, altrimenti una
-`debug.keystore` locale generata al volo (non committarla).
+Toolchain manuale come il gioco: aapt2 + javac + d8 + zipalign + apksigner
+(JDK 17 e Android SDK in `~/tools`). Firma con la stessa chiave debug del
+gioco (`../android-manual/debug.keystore`) per aggiornamenti coerenti.
+Package `app.nexiquar.launcher`, minSdk 24, targetSdk 35.
 
-### Licenza
-MIT, vedi [LICENSE](LICENSE). Il gioco scaricato è un progetto fan-made
-originale, non affiliato a HoYoverse.
-
-## English
-
-Lightweight native app (~170 KB, no WebView, no Gradle, no ads or tracking)
-that installs and updates the fan-made game **Bangboo: Caccia ai Denny**
-(`app.bangboo.dennyhunt`) from the GitHub releases of
-`Informatibotweb/Bangboo-Denny-Hunt`. Version **1.2.0** (versionCode 3),
-package `app.nexiquar.launcher`, minSdk 24, targetSdk 35.
-
-Game website: https://bangboo.netlify.app
-
-### What it does
-- Shows installed and latest available game version.
-- Two game editions, same package and shared saves: **TOPPISSIMO**
-  (maximum graphics, for flagships) and **Ottimizzata** (smooth and light,
-  for phones like the Redmi Note 10 Pro), with a "Recommended for your
-  phone" card based on model/RAM.
-- Downloads the chosen edition as a **single file** (split-parts fallback
-  only for old releases), with download resume, size and SHA-256
-  verification from the GitHub digest, then opens the Android installer.
-- **Play** button, update check on every launch, edition switching.
-
-Permissions: `INTERNET` (GitHub release check/download) and
-`REQUEST_INSTALL_PACKAGES` (install the downloaded game APK).
-
-### Build
-Requirements: JDK 17 and Android SDK with build-tools 35.0.0 and platform
-android-35.
+## Test
 ```bash
-export JAVA_HOME=/path/to/jdk17
-export ANDROID_HOME=/path/to/android-sdk
-./build-launcher-apk.sh          # output in ./out/
-./test/run-tests.sh              # JVM core tests
+./test/run-tests.sh [path-release-json-reale]
 ```
-Manual toolchain: aapt2 + javac + d8 + zipalign + apksigner, no external
-dependencies. Signing uses `KEYSTORE` if set, otherwise a locally generated
-`debug.keystore` (never commit it).
+Test JVM del core (parser JSON, selezione asset **file unico preferito con
+fallback parti per entrambe le edizioni**: singolo+parti coesistenti, solo
+parti, singolo dell'altra edizione mai confuso, asset misti inclusi launcher
+e pacchetti desktop, parti incomplete/duplicate, edizione assente, confronto
+versioni, euristica di
+raccomandazione, download+ricompattazione con redirect/Range/taglio
+simulati, verifica SHA-256). Passando il JSON reale di
+`api.github.com/repos/Informatibotweb/Nexibot-Caccia-alle-Orbite/releases/latest`
+verifica anche la release vera (e segnala se l'Ottimizzata è presente).
 
-### License
-MIT, see [LICENSE](LICENSE). The downloaded game is an original fan-made
-project, not affiliated with HoYoverse.
+## Struttura
+- `src/app/nexiquar/launcher/MainActivity.java` — UI nativa italiana, branding Nexiquar, card edizione
+- `src/app/nexiquar/launcher/ApkFileProvider.java` — espone l'APK all'installer
+- `src/app/nexiquar/launcher/core/` — logica pura Java testabile su JVM
+  (`MiniJson`, `Edition`, `Release`, `Downloader`)
